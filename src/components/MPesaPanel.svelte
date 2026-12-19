@@ -8,7 +8,7 @@
    * Phase 0 stopgap: replaced by the Phase 1 status endpoint.
    */
   import { onMount } from 'svelte';
-  import { ReevitAPIClient } from '@reevit/core';
+  import { ReevitAPIClient, matchesPaymentConfirmation } from '@reevit/core';
   import { pollPaymentStatus } from '../utils/pollPaymentStatus';
   import Scope from './Scope.svelte';
 
@@ -19,6 +19,8 @@
   interface Props {
     /** The payment the STK push was sent for. */
     paymentId: string;
+    amount: number;
+    currency: string;
     /** The payment's client secret, for the public confirm-intent route. */
     clientSecret?: string;
     /** Public key, used only when there is no client secret. */
@@ -37,7 +39,7 @@
     onChangeNumber?: () => void;
   }
 
-  let { paymentId, clientSecret, publicKey, apiBaseUrl, phoneNumber, reference, onSuccess, onError, onRetry, onChangeNumber }: Props = $props();
+  let { paymentId, amount, currency, clientSecret, publicKey, apiBaseUrl, phoneNumber, reference, onSuccess, onError, onRetry, onChangeNumber }: Props = $props();
 
   type FailureKind = 'declined' | 'timeout';
 
@@ -70,7 +72,10 @@
     const client = new ReevitAPIClient({ publicKey, baseUrl: apiBaseUrl });
 
     void pollPaymentStatus({
-      check: () => (clientSecret ? client.confirmPaymentIntent(paymentId, clientSecret) : client.confirmPayment(paymentId)),
+      check: async () => {
+        const response = await (clientSecret ? client.confirmPaymentIntent(paymentId, clientSecret) : client.confirmPayment(paymentId));
+        return matchesPaymentConfirmation({ id: paymentId, amount, currency }, response.data) ? response : {};
+      },
       signal: controller.signal,
       intervalMs: POLL_INTERVAL_MS,
       timeoutMs: POLL_TIMEOUT_MS,

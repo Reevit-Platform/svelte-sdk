@@ -8,7 +8,7 @@
    * connected one that does.
    */
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
-  import { createReevitStore } from '../stores/reevit';
+  import { createCheckoutStore } from '../stores/reevit';
   import { toFlutterwaveAmount } from '../bridges/flutterwaveAmount';
   import { createThemeVariables, formatAmount } from '@reevit/core';
   import type {
@@ -185,7 +185,7 @@
     handleClose();
   }
 
-  const store = createReevitStore({
+  const store = createCheckoutStore({
     config: {
       publicKey,
       sessionSecret,
@@ -309,7 +309,7 @@
     onSuccess: (attempt: PublicAttempt, input: DirectInput | null) => {
       const label = input?.network ? NETWORK_LABEL[input.network] : undefined;
       receiptMethod = input && label ? `${label} · ${formatPayerPhone(input.phone)}` : null;
-      store.completePayment({
+      store.completeDirectPayment({
         paymentId: attempt.id,
         reference: reference || '',
         amount: attempt.amount,
@@ -344,7 +344,7 @@
     provider: '',
     onSuccess: (attempt: PublicAttempt, details: BankDetails | null) => {
       receiptBank = details?.bank ? `Bank transfer · ${details.bank}` : null;
-      store.completePayment({
+      store.completeDirectPayment({
         paymentId: attempt.id,
         reference: reference || '',
         amount: attempt.amount,
@@ -373,7 +373,10 @@
     bankStore.reset();
   };
   // Closing from outside (a controlled `isOpen`) must also stop any prompt being followed.
-  $: if (!isOpen) resetCharge();
+  $: if (!isOpen) {
+    leaveBridge();
+    resetCharge();
+  }
 
   // Bank transfer asks for nothing from the shopper: the account is requested as soon as the screen opens.
   $: if (isOpen && activeStage === 'bank' && bank.phase === 'idle' && state.paymentIntent && !!bankSelection) void bankStore.start();
@@ -672,6 +675,7 @@
   }
 
   function handlePSPSuccess(pspResult: Record<string, unknown>): void {
+    leaveBridge();
     void store.handlePspSuccess(pspResult);
   }
 
@@ -742,7 +746,7 @@
     const intent = state.paymentIntent ?? store.getPaymentIntent();
     if (!intent) return;
     const token = bridgeToken;
-    const live = () => token === bridgeToken;
+    const live = () => isOpen && token === bridgeToken && store.getPaymentIntent()?.id === intent.id;
     const phoneNumber = momoData?.phone || phone;
     const bridgeMetadata = {
       ...metadata,
@@ -765,7 +769,7 @@
             accessCode: intent.clientSecret,
             channels: method === 'mobile_money' ? ['mobile_money'] : ['card'],
             metadata: bridgeMetadata,
-            onSuccess: (res) => handlePSPSuccess(res),
+            onSuccess: (res) => live() && handlePSPSuccess(res),
             onClose: () => live() && handlePSPClose(),
             onError: (err) =>
               live() &&
@@ -782,8 +786,10 @@
           // Opens the hosted checkout the Reevit API created; no Hubtel
           // credentials are used in the browser.
           hubtelCheckout?.cancel();
-          hubtelCheckout = await openHubtelPopup({
+          const handle = await openHubtelPopup({
             paymentId: intent.id,
+            amount: intent.amount,
+            currency: intent.currency,
             clientSecret: intent.clientSecret,
             publicKey,
             apiBaseUrl,
@@ -791,14 +797,12 @@
             onOpen: () => {
               if (live()) hubtelOpen = true;
             },
-            onSuccess: (res) => handlePSPSuccess(res),
+            onSuccess: (res) => live() && handlePSPSuccess(res),
             onError: (err) => live() && handlePSPError(err as PaymentError),
             onClose: () => live() && handlePSPClose(),
           });
-          if (!live()) {
-            hubtelCheckout?.cancel();
-            hubtelCheckout = null;
-          }
+          if (live()) hubtelCheckout = handle;
+          else handle.cancel();
           break;
         }
         case 'flutterwave': {
@@ -813,7 +817,7 @@
             },
             meta: bridgeMetadata,
             redirect_url: returnUrl,
-            callback: (res) => handlePSPSuccess(res),
+            callback: (res) => live() && handlePSPSuccess(res),
             onclose: () => live() && handlePSPClose(),
           });
           break;
@@ -842,7 +846,7 @@
             customerEmail: email ?? '',
             customerPhone: phoneNumber ?? '',
             metadata: metadata as Record<string, string> | undefined,
-            onSuccess: (res) => handlePSPSuccess(res),
+            onSuccess: (res) => live() && handlePSPSuccess(res),
             onClose: () => live() && handlePSPClose(),
           });
           break;
@@ -891,6 +895,11 @@
   });
 
   onDestroy(() => {
+    // The receipt timer must not swallow a verified success on unmount.
+    if (successTimeout && !successDelivered && state.result) {
+      successDelivered = true;
+      dispatch('success', state.result);
+    }
     store.dispose();
     chargeStore.destroy();
     bankStore.destroy();
@@ -1038,6 +1047,8 @@
               <!-- A new payment is a new prompt: start its poll from scratch. -->
               {#key state.paymentIntent?.id}
                 <MPesaPanel
+                  amount={state.paymentIntent?.amount ?? amount}
+                  currency={state.paymentIntent?.currency ?? currency}
                   paymentId={state.paymentIntent?.id ?? ''}
                   clientSecret={state.paymentIntent?.clientSecret}
                   {publicKey}

@@ -150,7 +150,7 @@ describe('ReevitCheckout server-created sessions', () => {
     const headers = selectCalls[0][1]?.headers as Record<string, string>;
     expect(headers['Idempotency-Key']).toMatch(/^reevit_checkout_selection_[0-9a-f]{32}$/);
     expect(headers['X-Reevit-Client']).toBe('@reevit/svelte');
-    expect(headers['X-Reevit-Client-Version']).toBe('0.14.2');
+    expect(headers['X-Reevit-Client-Version']).toBe('0.15.0');
     expect(resumeTransaction).not.toHaveBeenCalledWith('card-only-access-code', expect.anything());
     expect(newTransaction).not.toHaveBeenCalled();
   });
@@ -366,7 +366,7 @@ describe('ReevitCheckout with Hubtel', () => {
           { status: 200 }
         );
       }
-      return new Response(JSON.stringify({ id: 'pay_selected_mobile_money', status: confirmStatuses.shift() ?? 'succeeded' }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'pay_selected_mobile_money', amount: 1000, currency: 'GHS', status: confirmStatuses.shift() ?? 'succeeded' }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -583,7 +583,7 @@ describe('ReevitCheckout receipt', () => {
 
   async function payThroughPaystack(props: Record<string, unknown>, events: Record<string, (e: CustomEvent) => void>) {
     const { resumeTransaction } = installPaystackBridge();
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'pay_mock_1', status: 'succeeded' }), { status: 200 })));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', status: 'succeeded' }), { status: 200 })));
     render(ReevitCheckout, {
       props: {
         isOpen: true,
@@ -618,6 +618,14 @@ describe('ReevitCheckout receipt', () => {
     expect(query('[data-reevit="root"]')).toBeNull();
 
     // Closing again, or letting the timer run, must not deliver the result a second time.
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers a verified receipt once on unmount during the delay', async () => {
+    const onSuccess = vi.fn();
+    await payThroughPaystack({}, { success: onSuccess });
+    expect(onSuccess).not.toHaveBeenCalled();
+    await cleanup();
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
 

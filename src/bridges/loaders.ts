@@ -3,7 +3,7 @@
  * Dynamic script loading for PSP popups
  */
 
-import { createReevitClient } from '@reevit/core';
+import { createReevitClient, matchesPaymentConfirmation } from '@reevit/core';
 import {
   openHubtelCheckoutUrl,
   startHubtelHostedCheckout,
@@ -203,8 +203,9 @@ export interface HubtelConfig {
   clientId?: string;
   /** @deprecated Ignored. Set when the payment is created. */
   purchaseDescription?: string;
-  /** @deprecated Ignored. Set when the payment is created. */
+  /** Expected amount in minor units and currency for confirmation. */
   amount?: number;
+  currency?: string;
   /** @deprecated Ignored. The Reevit API registers Hubtel's callback. */
   callbackUrl?: string;
   /** @deprecated Ignored. Collected on Hubtel's hosted checkout. */
@@ -337,6 +338,13 @@ export async function openHubtelPopup(config: HubtelConfig): Promise<HubtelCheck
 
   if (config.paymentId) {
     const paymentId = config.paymentId;
+    const amount = config.amount;
+    if (amount === undefined || !Number.isSafeInteger(amount) || amount <= 0) {
+      const error = { code: 'INVALID_AMOUNT', message: 'Supply the expected payment amount in minor units.', recoverable: false };
+      if (config.onError) config.onError(error);
+      else config.onClose?.();
+      return { cancel: () => {} };
+    }
     const client = createReevitClient({ publicKey: config.publicKey || '', baseUrl: config.apiBaseUrl });
 
     return startHubtelHostedCheckout({
@@ -351,7 +359,8 @@ export async function openHubtelPopup(config: HubtelConfig): Promise<HubtelCheck
         const { data, error } = config.clientSecret
           ? await client.confirmPaymentIntent(paymentId, config.clientSecret)
           : await client.confirmPayment(paymentId);
-        return { status: data?.status, error };
+        const matches = matchesPaymentConfirmation({ id: paymentId, amount, currency: config.currency ?? 'GHS' }, data);
+        return { status: matches && typeof data?.status === 'string' ? data.status : undefined, error };
       },
       onSuccess: ({ status, checkoutId }) =>
         config.onSuccess({
