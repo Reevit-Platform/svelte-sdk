@@ -50,7 +50,7 @@ function fakeBackend(confirm: (paymentId: string, poll: number) => { status: num
       const n = (polls.get(id) ?? 0) + 1;
       polls.set(id, n);
       const answer = confirm(id, n);
-      return json(answer.status, answer.body);
+      return json(answer.status, { id, amount: 75500, currency: 'KES', ...(answer.body as object) });
     }
     if (url.endsWith('/select')) {
       selects += 1;
@@ -287,7 +287,7 @@ describe('ReevitCheckout never treats a pending payment as paid', () => {
       if (!String(input).includes('/confirm-intent')) return new Response('{}', { status: 200 });
       const out = confirm(++poll);
       if (out instanceof Error) throw out;
-      return out instanceof Response ? out : new Response(JSON.stringify(out), { status: 200 });
+      return out instanceof Response ? out : new Response(JSON.stringify({ id: 'pay_mock_1', amount: 75500, currency: 'GHS', ...(out as object) }), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
     const onSuccess = vi.fn();

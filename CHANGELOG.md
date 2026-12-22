@@ -1,3 +1,9 @@
+# @reevit/svelte — 0.15.0 (2026-12-19)
+
+- Separate purchases with identical shopper details now get independent checkout attempts.
+- When calling `openHubtelPopup` with a payment ID, supply the expected `amount` in minor units. Currency defaults to GHS.
+- Confirmation checks the payment ID, amount and currency. Success is delivered once, and closing during confirmation leaves the payment pending verification.
+
 # @reevit/svelte — 0.14.2
 
 - **Flutterwave payments are now confirmed.** The Flutterwave window paid under the Reevit payment id, while Reevit checks and binds the payment by the reference it created it under (`pf_…`). The two never met, so a paid payment stayed "needs action" and `success` never fired. The window now pays under Reevit's reference.
