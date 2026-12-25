@@ -192,9 +192,10 @@
 
     {#if notice}<p class="reevit-status" data-reevit="status" role="status" aria-live="polite">{notice}</p>{/if}
 
-    <button type="submit" class="reevit-cta" data-reevit="cta" disabled={loading}>
-      {loading ? 'Please wait' : submitLabel}
+    <button type="submit" class="reevit-cta" data-reevit="cta" disabled={loading} aria-busy={loading || undefined}>
+      {submitLabel}
     </button>
+    <span class="reevit-sr" role="status">{loading ? 'Please wait' : ''}</span>
     {#if !hideCancel}
       <button type="button" class="reevit-cta-secondary" onclick={() => dispatch('cancel')} disabled={loading}>
         Back

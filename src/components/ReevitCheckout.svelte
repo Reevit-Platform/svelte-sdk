@@ -31,7 +31,7 @@
   import { NETWORK_LABEL, formatPayerPhone } from '../direct/format';
   import MobileMoneyForm from './MobileMoneyForm.svelte';
   import ConfirmingPanel from './ConfirmingPanel.svelte';
-  import LoadingState from './LoadingState.svelte';
+  import WaitingPanel from './WaitingPanel.svelte';
   import MethodList from './MethodList.svelte';
   import PanelHead from './PanelHead.svelte';
   import CheckoutShell from './CheckoutShell.svelte';
@@ -132,7 +132,7 @@
   let selectedProvider: string | null = null;
   let pspError: PaymentError | null = null;
   let confirmLeave = false;
-  let hubtelOpen = false;
+  let windowOpen = false;
   /** onSuccess is delivered exactly once per payment: by the timer, Done, or closing the receipt. */
   let successDelivered = false;
   /** Guards double taps while an intent is being created. */
@@ -501,6 +501,8 @@
 
   $: methodLabel = state.selectedMethod ? METHOD_LABEL[state.selectedMethod] : 'Payment';
   $: amountText = formatMoney(displayAmount, displayCurrency);
+  // The mark to put beside the provider's name; a wordmark would say it twice.
+  $: providerIcon = PROVIDER_FOOTER[pspLower]?.kind === 'icon' ? PROVIDER_FOOTER[pspLower].src : undefined;
   $: announce = {
     loading: 'Preparing checkout',
     list: 'Choose a payment method',
@@ -560,7 +562,7 @@
   /** Stop listening to the provider window that is open (if any). */
   function leaveBridge(): void {
     bridgeToken += 1;
-    hubtelOpen = false;
+    windowOpen = false;
     hubtelCheckout?.cancel();
     hubtelCheckout = null;
   }
@@ -796,7 +798,7 @@
             apiBaseUrl,
             clientReference: intent.providerRefId || intent.reference || intent.id,
             onOpen: () => {
-              if (live()) hubtelOpen = true;
+              if (live()) windowOpen = true;
             },
             onSuccess: (res) => live() && handlePSPSuccess(res),
             onError: (err) => live() && handlePSPError(err as PaymentError),
@@ -856,6 +858,8 @@
           // M-Pesa and Stripe render their own panels; anything else is shown as unsupported.
           break;
       }
+      // Hubtel reports its own opening; the others resolve once their window is up.
+      if (provider !== 'hubtel' && live()) windowOpen = true;
     } catch (err) {
       if (!live()) return;
       handlePSPError({
@@ -930,7 +934,8 @@
       brandName={brandName || 'Checkout'}
       hasBrandName={!!brandName}
       logoUrl={resolvedTheme?.logoUrl}
-      {amountText}
+      amountText={displayAmount > 0 ? amountText : undefined}
+      pending={view === 'loading'}
       {orderRef}
       {footerProvider}
       viewKey={panelView}
@@ -943,13 +948,13 @@
       {#key panelView}
         <div class="reevit-panel reevit-panel--{direction}" data-reevit="panel" data-step={panelView}>
           {#if view === 'loading'}
-            <LoadingState title="Preparing checkout" />
+            <WaitingPanel kind="list" />
           {:else if view === 'confirming'}
             <ConfirmingPanel provider={pspName} />
           {:else if view === 'unconfirmed'}
             <UnconfirmedPanel onDone={handleClose} />
           {:else if view === 'processing'}
-            <LoadingState title="Processing payment" message="Please don’t close this window." />
+            <ConfirmingPanel provider={pspName} kind="charge" />
           {:else if view === 'receipt' && state.result}
             <ReceiptPanel
               reference={state.result.reference || state.result.paymentId}
@@ -1013,7 +1018,7 @@
             {/if}
           {:else if view === 'bank-start'}
             <PanelHead title="Bank transfer" onBack={soleBank ? undefined : handlePanelBack} />
-            <LoadingState variant="line" title="Getting account details…" />
+            <WaitingPanel kind="bank" {amountText} accountName={displayCurrency === 'NGN'} />
           {:else if view === 'bank'}
             {#if bank.details}
               <BankDetailsPanel
@@ -1025,7 +1030,7 @@
               />
             {/if}
           {:else if view === 'bank-conf'}
-            <LoadingState title="Confirming your transfer" message="This usually takes a moment." />
+            <ConfirmingPanel provider={pspName} kind="transfer" />
           {:else if view === 'bank-miss'}
             <BankNotSeenPanel {bank} />
           {:else if view === 'bank-fail'}
@@ -1040,7 +1045,12 @@
             {/if}
           {:else if view === 'preparing'}
             {#if pspLower !== 'mpesa'}<PanelHead title={methodLabel} onBack={handlePanelBack} />{/if}
-            <LoadingState variant="line" title={`Opening ${pspName}…`} />
+            <WaitingPanel
+              kind={pspLower === 'mpesa' ? 'prompt' : pspLower === 'stripe' ? 'card' : 'window'}
+              provider={pspName}
+              logo={providerIcon}
+              {amountText}
+            />
           {:else if view === 'bridge'}
             <!-- M-Pesa's own waiting/failed panels carry the heading and the way back. -->
             {#if pspLower !== 'mpesa'}<PanelHead title={methodLabel} onBack={handlePSPClose} />{/if}
@@ -1079,10 +1089,8 @@
                   }
                 }}
               />
-            {:else if pspLower === 'hubtel'}
-              <LoadingState variant="line" title={hubtelOpen ? 'Complete your payment with Hubtel' : 'Opening Hubtel…'} />
-            {:else if pspLower === 'paystack' || pspLower === 'flutterwave' || pspLower === 'monnify'}
-              <LoadingState variant="line" title={`Opening ${pspName}…`} />
+            {:else if pspLower === 'paystack' || pspLower === 'hubtel' || pspLower === 'flutterwave' || pspLower === 'monnify'}
+              <WaitingPanel kind="window" provider={pspName} logo={providerIcon} opened={windowOpen} />
             {:else}
               <div class="reevit-result" data-reevit="failure">
                 <h2 class="reevit-panel-title" tabindex="-1" data-reevit="panel-title">

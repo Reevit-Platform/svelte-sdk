@@ -9,7 +9,7 @@
   import type { StripeElements, StripeCardElement, StripeInstance } from '../bridges/loaders';
   import { formatMoney } from '../ledger';
   import { getReevitStripeAppearance } from '../stripeAppearance';
-  import LoadingState from './LoadingState.svelte';
+  import WaitingPanel from './WaitingPanel.svelte';
   import Scope from './Scope.svelte';
 
   interface Props {
@@ -112,7 +112,7 @@
 <Scope {dark}>
   <div class="reevit-stripe-bridge" data-reevit="stripe">
     {#if isLoading}
-      <LoadingState variant="line" title="Opening Stripe…" />
+      <WaitingPanel kind="card" provider="Stripe" amountText={formattedAmount} />
     {/if}
 
     <div bind:this={container} class="reevit-stripe-element" style:display={isLoading ? 'none' : 'block'}></div>
@@ -122,14 +122,10 @@
     {/if}
 
     {#if !isLoading}
-      <button type="button" class="reevit-cta" data-reevit="cta" onclick={handleSubmit} disabled={isLoading || isSubmitting}>
-        {#if isSubmitting}
-          <span class="reevit-spin" aria-hidden="true"></span>
-          <span>Processing…</span>
-        {:else}
-          Pay {formattedAmount}
-        {/if}
+      <button type="button" class="reevit-cta" data-reevit="cta" onclick={handleSubmit} disabled={isLoading || isSubmitting} aria-busy={isSubmitting || undefined}>
+        Pay {formattedAmount}
       </button>
+      <span class="reevit-sr" role="status">{isSubmitting ? 'Processing payment' : ''}</span>
     {/if}
   </div>
 </Scope>

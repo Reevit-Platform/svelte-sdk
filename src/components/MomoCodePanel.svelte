@@ -65,9 +65,10 @@
         </div>
         {#if charge.codeError}<p class="reevit-error" id="{id}-error" role="alert">{charge.codeError}</p>{/if}
       </div>
-      <button type="submit" class="reevit-cta" data-reevit="cta" disabled={!ready || busy}>
-        {busy ? 'Please wait' : 'Continue'}
+      <button type="submit" class="reevit-cta" data-reevit="cta" disabled={!ready || busy} aria-busy={busy || undefined}>
+        Continue
       </button>
+      <span class="reevit-sr" role="status">{busy ? 'Please wait' : ''}</span>
       <div class="reevit-links">
         <button type="button" class="reevit-link" data-reevit="change-number" onclick={charge.useAnotherNumber}>
           Use another number

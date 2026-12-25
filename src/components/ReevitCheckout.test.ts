@@ -150,7 +150,7 @@ describe('ReevitCheckout server-created sessions', () => {
     const headers = selectCalls[0][1]?.headers as Record<string, string>;
     expect(headers['Idempotency-Key']).toMatch(/^reevit_checkout_selection_[0-9a-f]{32}$/);
     expect(headers['X-Reevit-Client']).toBe('@reevit/svelte');
-    expect(headers['X-Reevit-Client-Version']).toBe('0.15.1');
+    expect(headers['X-Reevit-Client-Version']).toBe('0.15.2');
     expect(resumeTransaction).not.toHaveBeenCalledWith('card-only-access-code', expect.anything());
     expect(newTransaction).not.toHaveBeenCalled();
   });
@@ -540,7 +540,7 @@ describe('ReevitCheckout method list and routing', () => {
 
     await fireEvent.click(rowButton('Card'));
     await waitFor(() => expect(resumeTransaction).toHaveBeenCalled());
-    expect(query('[data-reevit="status"]')?.textContent).toBe('Opening Paystack…');
+    expect(query('[data-reevit="status"]')?.textContent).toBe('Complete your payment with Paystack');
     expect(query('[data-reevit="panel-title"]')?.textContent).toBe('Card');
     expect(query('[data-reevit="back"]')).not.toBeNull();
 

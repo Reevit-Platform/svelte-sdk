@@ -34,7 +34,6 @@
 
 <Scope>
   <div class="reevit-wait" data-reevit="momo-wait" data-payment-id={charge.attempt?.id}>
-    <span class="reevit-spin reevit-spin--lg" aria-hidden="true"></span>
     <h2 class="reevit-panel-title" tabindex="-1" data-reevit="panel-title">Approve on your phone</h2>
     <!-- The network is its own text node, as in the React markup: Chrome places glyphs per text run, so the split keeps the two pixel-identical. -->
     <p class="reevit-text">
@@ -42,7 +41,7 @@
     </p>
     <div class="reevit-countdown">
       <span class="reevit-mono" data-reevit="countdown" role="timer" aria-label="Time left">{mmss(clock.seconds)}</span>
-      <div class="reevit-bar" aria-hidden="true"><i style="transform: scaleX({clock.fraction})"></i></div>
+      <div class="reevit-bar reevit-sweep" aria-hidden="true"><i style="transform: scaleX({clock.fraction})"></i></div>
     </div>
     <p class="reevit-status" data-reevit="status" role="status" aria-live="polite">{status}</p>
     <button
@@ -51,6 +50,7 @@
       data-reevit="cta"
       data-first=""
       disabled={charge.checking}
+      aria-busy={charge.checking || undefined}
       onclick={() => void charge.check()}
     >
       I’ve approved
