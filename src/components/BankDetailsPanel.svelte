@@ -61,7 +61,7 @@
       <p class="reevit-expiry">
         <span data-reevit="status" role="status" aria-live="polite">{bank.notice ?? 'These details have expired.'}</span>
       </p>
-      <button type="button" class="reevit-cta" data-reevit="cta" data-first="" disabled={bank.busy} onclick={() => void bank.newDetails()}>
+      <button type="button" class="reevit-cta" data-reevit="cta" data-first="" disabled={bank.busy} aria-busy={bank.busy || undefined} onclick={() => void bank.newDetails()}>
         Get new details
       </button>
     {:else}

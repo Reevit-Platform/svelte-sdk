@@ -6,13 +6,13 @@
    * shows progress: the checkout cannot know how far along the provider is.
    */
   import { onMount } from 'svelte';
-  import { CONFIRMING_PHASES, SHIMMER_ROWS, confirmingCopy, type ConfirmingPhase } from '../utils/confirming';
+  import { CONFIRMING_PHASES, SHIMMER_ROWS, confirmingCopy, type ConfirmingKind, type ConfirmingPhase } from '../utils/confirming';
   import Scope from './Scope.svelte';
 
-  let { provider }: { provider: string } = $props();
+  let { provider, kind = 'payment' }: { provider: string; kind?: ConfirmingKind } = $props();
 
   let phase = $state<ConfirmingPhase>('checking');
-  const copy = $derived(confirmingCopy(phase, provider));
+  const copy = $derived(confirmingCopy(phase, provider, kind));
 
   onMount(() => {
     const timers = CONFIRMING_PHASES.map(([next, ms]) => setTimeout(() => { phase = next; }, ms));
@@ -32,6 +32,6 @@
       {/each}
     </div>
     <!-- The shell announces the first title; only later changes are announced here. -->
-    <span class="reevit-sr" role="status">{phase === 'checking' ? '' : `${copy.title}. ${copy.message}`}</span>
+    <span class="reevit-sr" role="status">{phase === 'checking' || kind === 'charge' ? '' : `${copy.title}. ${copy.message}`}</span>
   </div>
 </Scope>

@@ -17,7 +17,10 @@
     logoUrl?: string;
     /** True when brandName is a real company name (drives the initial fallback). */
     hasBrandName: boolean;
-    amountText: string;
+    /** Left out until the amount is known. */
+    amountText?: string;
+    /** The checkout is still loading: draw what is unknown as placeholders. */
+    pending?: boolean;
     orderRef?: string;
     footerProvider?: FooterProvider | null;
     /** Changes whenever a new view mounts; moves focus into it. */
@@ -38,6 +41,7 @@
     logoUrl,
     hasBrandName,
     amountText,
+    pending = false,
     orderRef,
     footerProvider,
     viewKey,
@@ -48,6 +52,8 @@
     onLeave,
     children,
   }: Props = $props();
+
+  const brandPending = $derived(pending && !hasBrandName && !logoUrl);
 
   setContext(SCOPE_KEY, true);
 
@@ -158,19 +164,25 @@
       <i class="reevit-grabber" aria-hidden="true"></i>
       <header class="reevit-header" data-reevit="header" inert={confirmOpen || undefined}>
         <div class="reevit-brand">
-          {#if logoUrl}
+          {#if brandPending}
+            <span class="reevit-brand-ph reevit-sweep" aria-hidden="true"><i class="reevit-ph"></i><i class="reevit-ph"></i></span>
+          {:else if logoUrl}
             <img class="reevit-brand-logo" src={logoUrl} alt="" />
           {:else if hasBrandName}
             <span class="reevit-brand-initial" aria-hidden="true">{brandName.charAt(0).toUpperCase()}</span>
           {/if}
-          <h1 class="reevit-title" id={titleId} data-reevit="title">{brandName}</h1>
+          <h1 class={brandPending ? 'reevit-title reevit-sr' : 'reevit-title'} id={titleId} data-reevit="title">{brandName}</h1>
         </div>
         <button type="button" class="reevit-close" data-reevit="close" aria-label="Close checkout" onclick={onRequestClose}>
           <Icon name="close" />
         </button>
       </header>
       <div class="reevit-summary" inert={confirmOpen || undefined}>
-        <span class="reevit-amount reevit-mono" data-reevit="amount">{amountText}</span>
+        {#if amountText}
+          <span class="reevit-amount reevit-mono" data-reevit="amount">{amountText}</span>
+        {:else if pending}
+          <span class="reevit-amount-ph reevit-sweep" aria-hidden="true"><i class="reevit-ph"></i></span>
+        {/if}
         {#if orderRef}<span class="reevit-ref" data-reevit="ref">{orderRef}</span>{/if}
       </div>
       <div class="reevit-body" bind:this={bodyEl} data-reevit="body" inert={confirmOpen || undefined}>{@render children()}</div>
