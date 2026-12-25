@@ -30,6 +30,7 @@
   import { createDirectChargeClient, type BankDetails, type PublicAttempt } from '../direct/api';
   import { NETWORK_LABEL, formatPayerPhone } from '../direct/format';
   import MobileMoneyForm from './MobileMoneyForm.svelte';
+  import ConfirmingPanel from './ConfirmingPanel.svelte';
   import LoadingState from './LoadingState.svelte';
   import MethodList from './MethodList.svelte';
   import PanelHead from './PanelHead.svelte';
@@ -944,7 +945,7 @@
           {#if view === 'loading'}
             <LoadingState title="Preparing checkout" />
           {:else if view === 'confirming'}
-            <LoadingState title="Confirming your payment" message="This can take a minute. You don’t need to pay again." />
+            <ConfirmingPanel provider={pspName} />
           {:else if view === 'unconfirmed'}
             <UnconfirmedPanel onDone={handleClose} />
           {:else if view === 'processing'}
